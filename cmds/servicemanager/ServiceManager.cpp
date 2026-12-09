@@ -71,6 +71,22 @@ bool is_multiuser_uid_isolated(uid_t uid) {
     return appid >= AID_ISOLATED_START && appid <= AID_ISOLATED_END;
 }
 
+static bool isHiddenCustomRomService(const std::string& name) {
+    if (name.empty()) return false;
+    if (name == "profile") return true;
+    return android::base::StartsWith(name, "lineage") ||
+           android::base::StartsWith(name, "vendor.lineage.") ||
+           android::base::StartsWith(name, "org.lineageos.");
+}
+
+static bool isUntrustedAppCaller(const Access::CallingContext& ctx) {
+    if (ctx.sid.empty()) return false;
+    return android::base::StartsWith(ctx.sid, "u:r:untrusted_app") ||
+           android::base::StartsWith(ctx.sid, "u:r:isolated_app") ||
+           android::base::StartsWith(ctx.sid, "u:r:ephemeral_app") ||
+           android::base::StartsWith(ctx.sid, "u:r:sdk_sandbox");
+}
+
 #ifndef VENDORSERVICEMANAGER
 
 struct ManifestWithDescription {
@@ -435,6 +451,9 @@ os::Service ServiceManager::tryGetService(const std::string& name, bool startIfN
 #endif
     if (accessorName.has_value()) {
         auto ctx = mAccess->getCallingContext();
+        if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(name)) {
+            return os::Service::make<os::Service::Tag::accessor>(nullptr);
+        }
         if (!mAccess->canFind(ctx, name)) {
             return os::Service::make<os::Service::Tag::accessor>(nullptr);
         }
@@ -452,6 +471,10 @@ os::ServiceWithMetadata ServiceManager::tryGetBinder(const std::string& name,
             PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
 
     auto ctx = mAccess->getCallingContext();
+
+    if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(name)) {
+        return os::ServiceWithMetadata();
+    }
 
     sp<IBinder> out;
     Service* service = nullptr;
@@ -605,13 +628,15 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
 Status ServiceManager::listServices(int32_t dumpPriority, std::vector<std::string>* outList) {
     SM_PERFETTO_TRACE_FUNC();
 
-    if (!mAccess->canList(mAccess->getCallingContext())) {
+    auto ctx = mAccess->getCallingContext();
+    if (!mAccess->canList(ctx)) {
         return Status::fromExceptionCode(Status::EX_SECURITY, "SELinux denied.");
     }
+    const bool hideRomServices = isUntrustedAppCaller(ctx);
 
     size_t toReserve = 0;
     for (auto const& [name, service] : mNameToService) {
-        (void) name;
+        if (hideRomServices && isHiddenCustomRomService(name)) continue;
 
         if (service.dumpPriority & dumpPriority) ++toReserve;
     }
@@ -620,7 +645,7 @@ Status ServiceManager::listServices(int32_t dumpPriority, std::vector<std::strin
 
     outList->reserve(toReserve);
     for (auto const& [name, service] : mNameToService) {
-        (void) service;
+        if (hideRomServices && isHiddenCustomRomService(name)) continue;
 
         if (service.dumpPriority & dumpPriority) {
             outList->push_back(name);
@@ -636,6 +661,10 @@ Status ServiceManager::registerForNotifications(
             PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
 
     auto ctx = mAccess->getCallingContext();
+
+    if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(name)) {
+        return Status::fromExceptionCode(Status::EX_SECURITY, "SELinux denied.");
+    }
 
     // TODO(b/338541373): Implement the notification mechanism for services accessed via
     // IAccessor.
@@ -684,6 +713,10 @@ Status ServiceManager::unregisterForNotifications(
 
     auto ctx = mAccess->getCallingContext();
 
+    if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(name)) {
+        return Status::fromExceptionCode(Status::EX_SECURITY, "SELinux denied.");
+    }
+
     std::optional<std::string> accessorName;
     if (auto status = canFindService(ctx, name, &accessorName); !status.isOk()) {
         return status;
@@ -711,6 +744,11 @@ Status ServiceManager::isDeclared(const std::string& name, bool* outReturn) {
 
     auto ctx = mAccess->getCallingContext();
 
+    if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(name)) {
+        *outReturn = false;
+        return Status::ok();
+    }
+
     std::optional<std::string> accessorName;
     if (auto status = canFindService(ctx, name, &accessorName); !status.isOk()) {
         return status;
@@ -729,6 +767,11 @@ binder::Status ServiceManager::getDeclaredInstances(const std::string& interface
             PERFETTO_TE_PROTO_FIELD_CSTR(kProtoInterfaceName, interface.c_str())));
 
     auto ctx = mAccess->getCallingContext();
+
+    if (isUntrustedAppCaller(ctx) && isHiddenCustomRomService(interface)) {
+        outReturn->clear();
+        return Status::ok();
+    }
 
     std::vector<std::string> allInstances;
 #ifndef VENDORSERVICEMANAGER
