@@ -173,6 +173,10 @@ LayerLoader& LayerLoader::getInstance() {
 
 const char kSystemLayerLibraryDir[] = "/data/local/debug/gles";
 
+// ZeroFrame, which GraphicsEnvironment names for the games the user picked. It is part of the
+// system image, so an app's namespace may not open it; it needs nothing but system libraries.
+const char kZeroFrameLayer[] = "/system_ext/lib64/libzeroframe.so";
+
 std::string LayerLoader::GetDebugLayers() {
     // Layers can be specified at the Java level in GraphicsEnvironment
     // gpu_debug_layers_gles = layer1:layer2:layerN
@@ -407,7 +411,9 @@ void LayerLoader::LoadLayers() {
                 // can't safely use libc++_shared, for example. Which is one reason
                 // (among several) we only allow them in non-user builds.
                 auto app_namespace = android::GraphicsEnv::getInstance().getAppNamespace();
-                if (app_namespace && !android::base::StartsWith(layer, kSystemLayerLibraryDir)) {
+                const bool is_zeroframe = paths[j] + "/" + layers[i] == kZeroFrameLayer;
+                if (app_namespace && !is_zeroframe &&
+                    !android::base::StartsWith(layer, kSystemLayerLibraryDir)) {
                     char* error_message = nullptr;
                     dlhandle_ = OpenNativeLibraryInNamespace(app_namespace, layer.c_str(),
                                                              &native_bridge_, &error_message);
