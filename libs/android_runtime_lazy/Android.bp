@@ -59,6 +59,8 @@ cc_library {
         "//frameworks/native/libs/binder/ndk",
         // TODO(b/542401980) remove this and make the library "cc_library_static"
         "//packages/modules/Connectivity/remoteauth/service/jni",
+        // Vendor prebuilts linked against it (libCneAppJni)
+        "//vendor/xiaomi:__subpackages__",
     ],
 
     cflags: [
