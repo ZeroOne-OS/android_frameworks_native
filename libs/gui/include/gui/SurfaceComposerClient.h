@@ -459,6 +459,11 @@ public:
                                             bool includeContentFromAllUids = true,
                                             float requestedRefreshRate = 0);
 
+    // The form before includeContentFromAllUids, for prebuilt vendor libraries (Miracast)
+    static sp<IBinder> createVirtualDisplay(const std::string& displayName, bool isSecure,
+                                            bool optimizeForPower, const std::string& uniqueId,
+                                            uid_t ownerUid, float requestedRefreshRate);
+
     static status_t destroyVirtualDisplay(const sp<IBinder>& displayToken);
 
     static std::vector<PhysicalDisplayId> getPhysicalDisplayIds();

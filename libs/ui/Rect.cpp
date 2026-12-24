@@ -20,6 +20,11 @@
 
 namespace android {
 
+// Both are inline constants now, so nothing emits them any more. Prebuilt vendor libraries (the
+// camera's among them) still import them from libui.
+[[gnu::used]] static const Rect* const kExportedConstants[] = {&Rect::INVALID_RECT,
+                                                               &Rect::EMPTY_RECT};
+
 static inline int32_t min(int32_t a, int32_t b) {
     return (a < b) ? a : b;
 }

@@ -1360,6 +1360,14 @@ sp<IBinder> SurfaceComposerClient::createVirtualDisplay(const std::string& displ
     return status.isOk() ? display : nullptr;
 }
 
+sp<IBinder> SurfaceComposerClient::createVirtualDisplay(const std::string& displayName,
+                                                        bool isSecure, bool optimizeForPower,
+                                                        const std::string& uniqueId, uid_t ownerUid,
+                                                        float requestedRefreshRate) {
+    return createVirtualDisplay(displayName, isSecure, optimizeForPower, uniqueId, ownerUid,
+                                /*includeContentFromAllUids=*/true, requestedRefreshRate);
+}
+
 status_t SurfaceComposerClient::destroyVirtualDisplay(const sp<IBinder>& displayToken) {
     return ComposerServiceAIDL::getComposerService()
             ->destroyVirtualDisplay(displayToken)

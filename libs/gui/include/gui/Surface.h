@@ -199,9 +199,14 @@ public:
      * client and cannot be verified in SF.
      */
     explicit Surface(
-            const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp = false,
-            const sp<IBinder>& surfaceControlHandle = nullptr,
-            std::optional<IGraphicBufferProducer::SurfaceConfig> surfaceConfig = std::nullopt);
+            const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp,
+            const sp<IBinder>& surfaceControlHandle,
+            std::optional<IGraphicBufferProducer::SurfaceConfig> surfaceConfig);
+
+    // Not a default argument above: prebuilt vendor libraries import the constructor without the
+    // SurfaceConfig.
+    explicit Surface(const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp = false,
+                     const sp<IBinder>& surfaceControlHandle = nullptr);
 
     static sp<Surface> create(const sp<IGraphicBufferProducer>& bufferProducer,
                               bool controlledByApp = false,
