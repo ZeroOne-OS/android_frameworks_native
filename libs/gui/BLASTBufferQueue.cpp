@@ -583,7 +583,7 @@ void BLASTBufferQueue::transactionCallback(nsecs_t /*latchTime*/, const sp<Fence
 
                 if (stat.cornerRadii.has_value()) {
                     const gui::CornerRadii& newRadii = stat.cornerRadii.value();
-                    if (mLastCornerRadii != newRadii) {
+                    if (!mLastCornerRadii.has_value() || *mLastCornerRadii != newRadii) {
                         mLastCornerRadii = newRadii;
                         std::function<void(const gui::CornerRadii)> callbackCopy =
                                 getCornerRadiiCallback();

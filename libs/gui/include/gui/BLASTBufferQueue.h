@@ -366,7 +366,7 @@ private:
     void setMatrix(SurfaceComposerClient::Transaction* t, const BufferInfo& bufferInfo)
             REQUIRES(mMutex);
 
-    gui::CornerRadii mLastCornerRadii GUARDED_BY(mMutex);
+    std::optional<gui::CornerRadii> mLastCornerRadii GUARDED_BY(mMutex);
 
     sp<IGraphicBufferConsumer> mConsumer;
     sp<IGraphicBufferProducer> mProducer;
